@@ -7,6 +7,7 @@ use CGI qw(-utf8);
 use C4::Context;
 use C4::Biblio qw/ ModBiblio /;
 use Koha::Cache;
+use Koha::SearchEngine;
 use Mojo::UserAgent;
 use Mojo::JSON qw(decode_json encode_json);
 use JSON qw/ to_json from_json /;
@@ -25,11 +26,11 @@ our $metadata = {
     description     => 'Utilisation de services web Abes',
     author          => 'Tamil s.a.r.l.',
     date_authored   => '2023-10-18',
-    date_updated    => "2026-01-12",
+    date_updated    => "2026-12-12",
     minimum_version => '25.05.00.000',
     maximum_version => undef,
     copyright       => '2026',
-    version         => '1.1.3',
+    version         => '1.1.4',
 };
 
 
@@ -765,8 +766,35 @@ sub autorite {
 }
 
 
-sub marc_record_to_document {
+=encoding utf8
+
+=head2 elasticsearch_to_document
+
+Hook de plugin appelé par Koha (C<Koha::SearchEngine::Elasticsearch::marc_records_to_documents>)
+pour chaque notice, juste avant son envoi à Elasticsearch. Il enrichit le
+document à indexer avec les formes des autorités IdRef liées à la notice ; la
+notice MARC n'est pas modifiée.
+
+Paramètres reçus de Koha (hashref) : C<record> (la notice, C<MARC::Record>),
+C<document> (le document Elasticsearch, modifié en place) et C<index>. Seul
+l'index des notices bibliographiques est enrichi.
+
+Pour chaque zone auteur (700-702) ou collectivité (710-712) qui a un PPN en
+C<$3>, l'autorité est récupérée dans IdRef (C<https://www.idref.fr/PPN.xml>) et
+mise en cache 60 jours (clé : le PPN). Ses vedettes (2XX, quand il y en a
+plusieurs, en plusieurs écritures), ses formes rejetées (4XX) et ses formes
+liées (7XX), sous-zones C<$a> et C<$b>, sont ajoutées aux champs d'index
+C<author> et C<author-name-personal> ou C<author-name-corporate>.
+
+Si IdRef ne répond pas, C<< $ua->get(...)->result >> lève une exception :
+Koha l'intercepte (C<Koha::Plugins::call>), l'écrit dans les logs et indexe la
+notice sans enrichissement.
+
+=cut
+
+sub elasticsearch_to_document {
     my ($self, $params) = @_;
+    return unless ( $params->{index} // q{} ) eq $Koha::SearchEngine::BIBLIOS_INDEX;
 
     my $idx_field_to_tag = $conf->{idref}->{idx_field_to_tag};
     my $idx_tag_to_field;
@@ -796,7 +824,7 @@ sub marc_record_to_document {
         }
         next unless $xml;
         my $auth = MARC::Moose::Record::new_from($xml, 'marcxml');
-        my @es = @{$idx_tag_to_field->{$field->tag}};
+        my @es = @{ $idx_tag_to_field->{$field->tag} || next };
         my @fields = $auth->field('2..');
         my $append = sub {
             for my $f (@fields) {

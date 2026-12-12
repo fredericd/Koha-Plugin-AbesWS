@@ -276,7 +276,31 @@ qui renvoie :
         },
 ```
 
+### Indexation Elasticsearch
+
+Le plugin enrichit l'index Elasticsearch des notices bibliographiques avec les
+formes des autorités IdRef liées à la notice : une recherche sur une forme
+rejetée d'un auteur ou d'une collectivité retrouve les notices qui ont son PPN
+en `$3` d'une zone 700-702 ou 710-712, même si cette forme ne figure pas dans
+la notice.
+
+L'enrichissement se fait au moment où Koha construit le document envoyé à
+Elasticsearch (hook de plugin `elasticsearch_to_document`), à chaque
+indexation d'une notice. La notice MARC n'est pas modifiée. Les vedettes (2XX),
+formes rejetées (4XX) et formes liées (7XX) de l'autorité sont ajoutées aux
+champs d'index `author` et `author-name-personal` ou `author-name-corporate`.
+
+Les autorités sont conservées 60 jours dans le cache de Koha : sans cache,
+chaque notice indexée provoquerait un appel à IdRef par auteur. La première
+réindexation complète d'un catalogue est donc longue.
+
+Après l'installation de cette version, il faut réinstaller les plugins
+(`misc/devel/install_plugins.pl`) pour que Koha enregistre le hook, puis
+réindexer les notices.
+
 ## VERSIONS
+
+* **1.1.4** / décembre 2026 — Hook `elasticsearch_to_document` : l'index n'était plus enrichi
 
 * **1.1.0** / mai 2025 — Pour Koga 24.05+, CSRF, catalogage MARC21
 * **1.0.8** / avril 2025 — Routes statiques pour fichiers OPAC/PRO
