@@ -1,0 +1,167 @@
+#!/usr/bin/perl
+
+# Links the persons and corporate bodies of the bibliographic records to the
+# local authorities created by idref-authorities: $9 = authid of the authority
+# whose 009 is the PPN of $3. See the POD at the end.
+
+use Modern::Perl;
+use utf8;
+
+use Getopt::Long;
+use MARC::File::XML ( BinaryEncoding => 'utf8', RecordFormat => 'UNIMARC' );
+use MARC::Record;
+use Mojo::UserAgent;
+use Pod::Usage;
+use Try::Tiny;
+
+use C4::Biblio qw( ModBiblio );
+use C4::Context;
+use Koha::Cache;
+use Koha::SearchEngine;
+use Koha::SearchEngine::Indexer;
+
+binmode STDOUT, ':encoding(UTF-8)';
+
+my ( $doit, $verbose, $help );
+GetOptions( 'doit' => \$doit, 'verbose' => \$verbose, 'help' => \$help ) or pod2usage(2);
+pod2usage(1) if $help;
+
+my $dbh = C4::Context->dbh;
+die "Ce script ne traite que les catalogues UNIMARC\n" if C4::Context->preference('marcflavour') ne 'UNIMARC';
+
+# authid of each PPN, from the 009 written by idref-authorities
+my %authid_of = map { $_->[1] => $_->[0] } grep { $_->[1] } @{
+    $dbh->selectall_arrayref(q{SELECT authid, ExtractValue(marcxml, '//controlfield[@tag="009"]') FROM auth_header})
+};
+say scalar( keys %authid_of ), ' autorités avec un PPN en 009';
+
+my $cache = Koha::Cache->new;
+my $ua    = Mojo::UserAgent->new( connect_timeout => 30, request_timeout => 60, max_redirects => 1 );
+
+my $indexer = Koha::SearchEngine::Indexer->new( { index => $Koha::SearchEngine::BIBLIOS_INDEX } );
+my @to_index;
+my $index = sub {
+    $indexer->index_records( [ splice @to_index ], 'specialUpdate', 'biblioserver' ) if @to_index;
+};
+
+my %stat;
+my $sth = $dbh->prepare(
+    q{SELECT b.biblionumber, b.frameworkcode, m.metadata
+      FROM biblio b JOIN biblio_metadata m USING (biblionumber)
+      WHERE m.format = 'marcxml' ORDER BY b.biblionumber}
+);
+$sth->execute;
+while ( my ( $biblionumber, $frameworkcode, $xml ) = $sth->fetchrow_array ) {
+    my $record = try { MARC::Record->new_from_xml( $xml, 'UTF-8', 'UNIMARC' ) }
+    catch { say "Notice $biblionumber illisible : $_"; undef } or next;
+
+    my $modified = 0;
+    for my $field ( grep { $_->tag =~ /^7[01][0-2]$/ } $record->field('7..') ) {
+        my $ppn = $field->subfield('3') // next;
+        $ppn = uc $ppn =~ s/^\s+|\s+$//gr;
+        next if $ppn !~ /^\d{8}[\dX]$/;
+
+        my $authid = authid_of($ppn);
+        unless ($authid) {
+            $stat{'zone sans autorité pour son PPN'}++;
+            next;
+        }
+        my $old = $field->subfield('9');
+        if ( defined $old && $old eq $authid ) {
+            $stat{'zone déjà liée'}++;
+            next;
+        }
+
+        my $before = $field->as_formatted;
+        if ( defined $old ) {
+            $field->update( 9 => $authid );
+            $stat{'$9 remplacé'}++;
+        } else {
+            $field->add_subfields( 9 => $authid );
+            $stat{'$9 ajouté'}++;
+        }
+        $modified = 1;
+        if ($verbose) {
+            say "$biblionumber avant : $before";
+            say "$biblionumber après : ", $field->as_formatted;
+        }
+    }
+    next unless $modified;
+    $stat{'notice modifiée'}++;
+    next unless $doit;
+
+    try {
+        ModBiblio( $record, $biblionumber, $frameworkcode, { skip_record_index => 1, disable_autolink => 1 } );
+        push @to_index, $biblionumber;
+    } catch {
+        say "Notice $biblionumber : modification impossible : $_";
+        $stat{'erreur de modification'}++;
+    };
+    $index->() if @to_index >= 1000;
+}
+$index->();
+
+say "$_ : $stat{$_}" for sort keys %stat;
+say 'Simulation : aucune notice n\'a été modifiée. Relancer avec --doit pour modifier les notices.' unless $doit;
+
+# The authid of a PPN. A PPN merged into another one, which has no authority of
+# its own, gets the authority of the PPN kept by IdRef.
+sub authid_of {
+    my ($ppn) = @_;
+    return $authid_of{$ppn} if exists $authid_of{$ppn};
+
+    my $xml = $cache->get_from_cache($ppn);
+    unless ($xml) {
+        my $tx = $ua->get("https://www.idref.fr/$ppn.xml");
+        $xml = $tx->res->body if !$tx->error && ( $tx->res->headers->content_type // q{} ) =~ /xml/;
+        $cache->set_in_cache( $ppn, $xml, { expiry => 1296000 } ) if $xml;
+    }
+    my $auth  = $xml && try { MARC::Record->new_from_xml( $xml, 'UTF-8', 'UNIMARC' ) };
+    my $final = $auth && $auth->field('001') && $auth->field('001')->data;
+
+    # Remembered, so that IdRef is asked only once per PPN
+    return $authid_of{$ppn} = $final && $final ne $ppn ? $authid_of{$final} : undef;
+}
+
+__END__
+
+=head1 NAME
+
+idref-link-authorities - Links the bibliographic records to the local authorities
+
+=head1 SYNOPSIS
+
+  idref-link-authorities [--doit] [--verbose]
+
+=head1 DESCRIPTION
+
+For each person (700, 701, 702) or corporate body (710, 711, 712) of the
+bibliographic records with a PPN in $3, sets $9 to the authid of the local
+authority whose 009 is this PPN: the authorities created by idref-authorities.
+
+Koha then counts the records using an authority, links them in the OPAC and
+the staff interface, and updates them when the authority is modified or merged.
+
+A $9 already equal to the authid is kept; another $9 is replaced. A PPN merged
+into another one in IdRef gets the authority of the PPN kept; its $3 is not
+changed. A PPN without a local authority is left as it is.
+
+The records are modified with ModBiblio, without automatic linking
+(AutoLinkBiblios), and indexed by batches of 1000.
+
+=head1 OPTIONS
+
+=over
+
+=item B<--doit>
+
+Modifies the records. Without it, nothing is written: the script only says
+what it would change.
+
+=item B<--verbose>
+
+Shows each field before and after.
+
+=back
+
+=cut
