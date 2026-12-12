@@ -1,0 +1,194 @@
+#!/usr/bin/perl
+
+# Creates the local authority records of the persons and corporate bodies
+# that the bibliographic records point to in IdRef, with a PPN in $3 of
+# 700-702 and 710-712. See the POD at the end.
+
+use Modern::Perl;
+use utf8;
+
+use Getopt::Long;
+use MARC::File::XML ( BinaryEncoding => 'utf8', RecordFormat => 'UNIMARC' );
+use MARC::Record;
+use Mojo::UserAgent;
+use Pod::Usage;
+use Try::Tiny;
+
+use C4::AuthoritiesMarc qw( AddAuthority );
+use C4::Context;
+use Koha::Authority::Types;
+use Koha::Cache;
+use Koha::SearchEngine;
+use Koha::SearchEngine::Indexer;
+
+binmode STDOUT, ':encoding(UTF-8)';
+
+my ( $doit, $verbose, $limit, $help );
+GetOptions( 'doit' => \$doit, 'verbose' => \$verbose, 'limit=i' => \$limit, 'help' => \$help )
+    or pod2usage(2);
+pod2usage(1) if $help;
+
+my $dbh = C4::Context->dbh;
+die "Ce script ne traite que les catalogues UNIMARC\n" if C4::Context->preference('marcflavour') ne 'UNIMARC';
+
+# The authority type of each heading tag: 200 => NP, 210 => CO...
+my %type_of_tag =
+    map { $_->auth_tag_to_report => $_->authtypecode }
+    grep { $_->auth_tag_to_report } Koha::Authority::Types->search->as_list;
+
+# The authorities already created, by a previous run, have their PPN in 009
+my %done = map { $_ => 1 } grep { $_ } @{
+    $dbh->selectcol_arrayref(q{SELECT ExtractValue(marcxml, '//controlfield[@tag="009"]') FROM auth_header})
+};
+
+# The PPNs of the catalogue, with the number of fields pointing to them
+my %count;
+my $sth = $dbh->prepare(q{SELECT biblionumber, metadata FROM biblio_metadata WHERE format = 'marcxml'});
+$sth->execute;
+while ( my ( $biblionumber, $xml ) = $sth->fetchrow_array ) {
+    my $record = try { MARC::Record->new_from_xml( $xml, 'UTF-8', 'UNIMARC' ) }
+    catch { say "Notice $biblionumber illisible : $_"; undef } or next;
+    for my $field ( grep { $_->tag =~ /^7[01][0-2]$/ } $record->field('7..') ) {
+        my $ppn = $field->subfield('3') // next;
+        $ppn = uc $ppn =~ s/^\s+|\s+$//gr;
+        if ( $ppn !~ /^\d{8}[\dX]$/ ) {
+            say "Notice $biblionumber, ", $field->tag, " : PPN invalide '$ppn'";
+            next;
+        }
+        $count{$ppn}++;
+    }
+}
+my @todo = grep { !$done{$_} } sort keys %count;
+say scalar( keys %count ), ' PPN dans le catalogue, ', scalar(@todo), ' sans autorité locale';
+@todo = splice @todo, 0, $limit if defined $limit;
+
+my $cache = Koha::Cache->new;
+my $ua    = Mojo::UserAgent->new( connect_timeout => 30, request_timeout => 60, max_redirects => 1 );
+
+my $indexer = Koha::SearchEngine::Indexer->new( { index => $Koha::SearchEngine::AUTHORITIES_INDEX } );
+my @to_index;
+my $index = sub {
+    $indexer->index_records( [ splice @to_index ], 'specialUpdate', 'authorityserver' ) if @to_index;
+};
+
+my %stat;
+for my $ppn (@todo) {
+    my $xml = fetch($ppn);
+    unless ($xml) {
+        $stat{'inconnu dans IdRef'}++;
+        next;
+    }
+    my $auth = try { MARC::Record->new_from_xml( $xml, 'UTF-8', 'UNIMARC' ) }
+    catch { say "$ppn : autorité IdRef illisible : $_"; undef };
+    unless ( $auth && $auth->field('001') ) {
+        $stat{'illisible'}++;
+        next;
+    }
+
+    # IdRef answers for a merged PPN with the record of the PPN it was merged into
+    my $final = $auth->field('001')->data;
+    if ( $final ne $ppn ) {
+        say "$ppn fusionné dans $final" if $verbose;
+        $stat{'PPN fusionné'}++;
+    }
+
+    # Several PPN may have been merged into this one, which may also be in the catalogue
+    if ( $done{$final}++ ) {
+        $stat{'déjà présent'}++;
+        next;
+    }
+
+    my $heading = ( $auth->field('2..') )[0];
+    my $type    = $heading && $type_of_tag{ $heading->tag };
+    unless ($type) {
+        say "$ppn : pas de type d'autorité Koha pour la vedette ", $heading ? $heading->tag : '(aucune)';
+        $stat{'sans type'}++;
+        next;
+    }
+
+    # Koha replaces 001 with the authid: the PPN goes to 009
+    $auth->delete_fields( $auth->field('009') );
+    $auth->insert_fields_ordered( MARC::Field->new( '009', $final ) );
+    say "$final $type ", $heading->as_string('ab') if $verbose;
+    $stat{"à créer ($type)"}++;
+    next unless $doit;
+
+    try {
+        push @to_index, AddAuthority( $auth, undef, $type, { skip_record_index => 1 } );
+        $stat{'créé'}++;
+    } catch {
+        say "$final : création impossible : $_";
+        $stat{'erreur de création'}++;
+    };
+    $index->() if @to_index >= 1000;
+}
+$index->();
+
+say "$_ : $stat{$_}" for sort keys %stat;
+say 'Simulation : rien n\'a été créé. Relancer avec --doit pour créer les autorités.' unless $doit;
+
+# Gets the MARCXML of an authority from IdRef, or from the cache of the plugin
+sub fetch {
+    my ($ppn) = @_;
+    if ( my $xml = $cache->get_from_cache($ppn) ) {
+        return $xml;
+    }
+    my $tx    = $ua->get("https://www.idref.fr/$ppn.xml");
+    my $error = $tx->error;
+    if ($error) {
+        say "$ppn : IdRef répond ", $error->{code} // q{}, ' ', $error->{message} if ( $error->{code} // 0 ) != 404;
+        return;
+    }
+    my $res = $tx->res;
+    return unless ( $res->headers->content_type // q{} ) =~ /xml/;
+    $cache->set_in_cache( $ppn, $res->body, { expiry => 1296000 } );
+    return $res->body;
+}
+
+__END__
+
+=head1 NAME
+
+idref-authorities - Creates local authorities from the PPN of the catalogue
+
+=head1 SYNOPSIS
+
+  idref-authorities [--doit] [--verbose] [--limit N]
+
+=head1 DESCRIPTION
+
+Scans all the bibliographic records (biblio_metadata.metadata), collects the
+PPN of $3 in the fields of persons (700, 701, 702) and corporate bodies (710,
+711, 712), gets each authority from IdRef, and creates it in auth_header.
+
+The authority type is the one whose heading tag (auth_tag_to_report) is the
+heading of the IdRef record: 200 for persons, 210 for corporate bodies...
+The PPN is kept in 009, as Koha puts its authid in 001. A PPN already present
+in 009 of an authority is skipped: the script can be run again. A PPN merged
+into another one creates the authority of the latter.
+
+The bibliographic records are not modified: they are not linked to the new
+authorities ($9).
+
+The authorities are indexed by batches of 1000.
+
+=head1 OPTIONS
+
+=over
+
+=item B<--doit>
+
+Creates the authorities. Without it, nothing is written: the script only says
+what it would create.
+
+=item B<--verbose>
+
+Shows each authority.
+
+=item B<--limit N>
+
+Processes only the first N PPN without a local authority.
+
+=back
+
+=cut
