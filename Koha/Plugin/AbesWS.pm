@@ -26,11 +26,11 @@ our $metadata = {
     description     => 'Utilisation de services web Abes',
     author          => 'Tamil s.a.r.l.',
     date_authored   => '2023-10-18',
-    date_updated    => "2026-12-12",
+    date_updated    => "2026-12-13",
     minimum_version => '25.05.00.000',
     maximum_version => undef,
     copyright       => '2026',
-    version         => '1.1.4',
+    version         => '1.1.5',
 };
 
 
@@ -41,7 +41,6 @@ my $conf = {
             'author-name-personal'  => [700, 701, 702],
             'author-name-corporate' => [710, 711, 712],
         },
-        cache_timeout => 86400,
     },
     bibliocontrol => {
         errors => [
@@ -145,6 +144,10 @@ sub config {
     $c->{idref}->{opac}->{text}->{trigger} ||= '➕';
     $c->{idref}->{opac}->{text}->{tab} ||= "➕ d'infos";
 
+    # Enabled when the configuration was saved before the option existed
+    $c->{idref}->{index} = { enabled => 1 } unless exists $c->{idref}->{index};
+    $c->{idref}->{index}->{expiry} ||= 5184000;
+
     $c->{metadata} = $self->{metadata};
 
     my @rcr = split /\r|\n/, $c->{iln}->{rcr};
@@ -203,6 +206,10 @@ sub get_form_config {
 				enabled => 0,
 				fields => 0,
 	        },
+            index => {
+                enabled => 0,
+                expiry => undef,
+            },
             opac => {
                 enabled => 0,
                 expiry => undef,
@@ -777,11 +784,12 @@ notice MARC n'est pas modifiée.
 
 Paramètres reçus de Koha (hashref) : C<record> (la notice, C<MARC::Record>),
 C<document> (le document Elasticsearch, modifié en place) et C<index>. Seul
-l'index des notices bibliographiques est enrichi.
+l'index des notices bibliographiques est enrichi, et seulement si
+C<idref.index.enabled> est vrai dans la configuration du plugin.
 
 Pour chaque zone auteur (700-702) ou collectivité (710-712) qui a un PPN en
 C<$3>, l'autorité est récupérée dans IdRef (C<https://www.idref.fr/PPN.xml>) et
-mise en cache 60 jours (clé : le PPN). Ses vedettes (2XX, quand il y en a
+mise en cache C<idref.index.expiry> secondes, 60 jours par défaut (clé : le PPN). Ses vedettes (2XX, quand il y en a
 plusieurs, en plusieurs écritures), ses formes rejetées (4XX) et ses formes
 liées (7XX), sous-zones C<$a> et C<$b>, sont ajoutées aux champs d'index
 C<author> et C<author-name-personal> ou C<author-name-corporate>.
@@ -801,9 +809,8 @@ sub elasticsearch_to_document {
     while (my ($name, $tags) = each %$idx_field_to_tag) {
         push @{$idx_tag_to_field->{$_}}, $name for @$tags;
     }
-    my $cache_timeout = $conf->{idref}->{cache_timeout};
-
     my $c = $self->config();
+    return unless $c->{idref}->{index}->{enabled};
     my $record = MARC::Moose::Record::new_from($params->{record}, 'Legacy');
     my $doc = $params->{document};
     my $cache = $self->{cache};
@@ -819,7 +826,7 @@ sub elasticsearch_to_document {
             if ($res->is_success) {
                 next if $res->headers->content_type !~ /xml/;
                 $xml = $res->body;
-                $cache->set_in_cache($ppn, $xml, { expiry => 5184000 });
+                $cache->set_in_cache($ppn, $xml, { expiry => $c->{idref}->{index}->{expiry} });
             }
         }
         next unless $xml;

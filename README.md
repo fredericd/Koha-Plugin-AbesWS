@@ -290,9 +290,16 @@ indexation d'une notice. La notice MARC n'est pas modifiée. Les vedettes (2XX),
 formes rejetées (4XX) et formes liées (7XX) de l'autorité sont ajoutées aux
 champs d'index `author` et `author-name-personal` ou `author-name-corporate`.
 
-Les autorités sont conservées 60 jours dans le cache de Koha : sans cache,
-chaque notice indexée provoquerait un appel à IdRef par auteur. La première
-réindexation complète d'un catalogue est donc longue.
+L'enrichissement se règle dans la page de configuration du plugin, rubrique
+« IdRef Indexation Elasticsearch » :
+
+- **Activer** — Enrichit (case cochée) ou non l'index. Activé par défaut pour
+  les configurations enregistrées avant la version 1.1.5. Il faut réindexer
+  les notices après un changement.
+- **Cache en secondes** — Durée pendant laquelle une autorité récupérée dans
+  IdRef est conservée dans le cache de Koha, 5184000 (60 jours) par défaut.
+  Sans cache, chaque notice indexée provoquerait un appel à IdRef par auteur.
+  La première réindexation complète d'un catalogue est donc longue.
 
 Après l'installation de cette version, il faut réinstaller les plugins
 (`misc/devel/install_plugins.pl`) pour que Koha enregistre le hook, puis
@@ -300,6 +307,7 @@ réindexer les notices.
 
 ## VERSIONS
 
+* **1.1.5** / décembre 2026 — Option d'activation de l'indexation IdRef
 * **1.1.4** / décembre 2026 — Hook `elasticsearch_to_document` : l'index n'était plus enrichi
 
 * **1.1.0** / mai 2025 — Pour Koga 24.05+, CSRF, catalogage MARC21

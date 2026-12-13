@@ -270,6 +270,27 @@
   </ol>
  </fieldset>
 
+ <fieldset class="rows">
+  <legend>IdRef Indexation Elasticsearch</legend>
+  <ol>
+   <li>
+    <label for="idref.index.enabled">Activer: </label>
+    <input
+      id="idref.index.enabled" name="idref.index.enabled"
+      type="checkbox" size="15" value="1"
+      [% IF c.idref.index.enabled == 1 %]checked[% END %]
+    />
+    Enrichir l'index des notices des formes des autorités IdRef des auteurs
+    et collectivités (700-702, 710-712 avec un PPN en $3) : vedettes, formes
+    rejetées et liées. Réindexer les notices après un changement.
+   </li>
+   <li>
+    <label for="idref.index.expiry">Cache en secondes:</label>
+    <input id="idref.index.expiry" type="text" name="idref.index.expiry" size="50" value="[% c.idref.index.expiry %]" />
+   </li>
+  </ol>
+ </fieldset>
+
 
  <fieldset class="action">
   <input type="hidden" name="save" value="1" />
