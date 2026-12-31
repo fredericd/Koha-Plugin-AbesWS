@@ -5,8 +5,8 @@
 <form method="post">
  [% INCLUDE 'csrf-token.inc' %]
 
- <input type="hidden" name="class" value="[% CLASS %]"/>
- <input type="hidden" name="method" value="[% METHOD %]"/>
+ <input type="hidden" name="class" value="[% CLASS | html %]"/>
+ <input type="hidden" name="method" value="[% METHOD | html %]"/>
  <input type="hidden" name="op" value="cud-save"/>
 
  <fieldset class="rows">
@@ -14,23 +14,23 @@
   <ol>
    <li>
     <label for="url.api">Services web:</label>
-    <input id="url.api" type="text" name="url.api" size="50" value="[% c.url.api %]" />
+    <input id="url.api" type="text" name="url.api" size="50" value="[% c.url.api | html %]" />
    </li>
    <li>
     <label for="url.algo">URL AlgoLien: </label>
-    <input id="url.algo" type="text" name="url.algo" size="40" value="[% c.url.algo %]" />
+    <input id="url.algo" type="text" name="url.algo" size="40" value="[% c.url.algo | html %]" />
    </li>
    <li>
     <label for="url.qualimarc">URL QualiMarc: </label>
-    <input id="url.qualimarc" type="text" name="url.qualimarc" size="40" value="[% c.url.qualimarc %]" />
+    <input id="url.qualimarc" type="text" name="url.qualimarc" size="40" value="[% c.url.qualimarc | html %]" />
    </li>
    <li>
     <label for="idref.url">URL IdRef: </label>
-    <input id="idref.url" type="input" name="idref.url" size="50" value="[% c.idref.url %]" />
+    <input id="idref.url" type="input" name="idref.url" size="50" value="[% c.idref.url | html %]" />
    </li>
    <li>
     <label for="idref.idclient">IdRef ID Client: </label>
-    <input id="idref.idclient" type="input" name="idref.idclient" size="50" value="[% c.idref.idclient %]" />
+    <input id="idref.idclient" type="input" name="idref.idclient" size="50" value="[% c.idref.idclient | html %]" />
     <p>
       Indentifiant de votre instance de Koha. Cet identifiant servira à
       identifier vos accès à IdRef auprès de l'ABES pour un usage statistique.
@@ -38,7 +38,7 @@
    </li>
    <li>
     <label for="url.timeout">Timeout en secondes:</label>
-    <input id="url.timeout" type="text" name="url.timeout" size="50" value="[% c.url.timeout %]" />
+    <input id="url.timeout" type="text" name="url.timeout" size="50" value="[% c.url.timeout | html %]" />
    </li>
   </ol>
  </fieldset>
@@ -48,11 +48,11 @@
   <ol>
    <li>
     <label for="iln.iln">ILN: </label>
-    <input id="iln.iln" type="text" name="iln.iln" size="15" value="[% c.iln.iln %]" />
+    <input id="iln.iln" type="text" name="iln.iln" size="15" value="[% c.iln.iln | html %]" />
    </li>
    <li>
     <label for="iln.rcr">RCR: </label>
-    <textarea id="iln.rcr" name="iln.rcr" rows="5" cols="100">[% c.iln.rcr %]</textarea>
+    <textarea id="iln.rcr" name="iln.rcr" rows="5" cols="100">[% c.iln.rcr | html %]</textarea>
     <p>
       Pour les établissements ayant plusieurs RCR (bibliothèques), séparer les ILN
       par des retours à la ligne. Sur chaque ligne contenant un RCR, il est possible
@@ -62,7 +62,7 @@
    </li>
    <li>
     <label for="iln.ppn">Champ PPN: </label>
-    <input id="iln.ppn" type="text" name="iln.ppn" size="15" value="[% c.iln.ppn %]" />
+    <input id="iln.ppn" type="text" name="iln.ppn" size="15" value="[% c.iln.ppn | html %]" />
     <p>
       Le champ Koha contenant le PPN. Ce doit être un champ de la base de données MySQL/MariaDB
       qui est lié à la zone Unimarc contenant le PPN Sudoc. Généralement: <b>biblioitems.lccn</b>
@@ -122,7 +122,7 @@
    </li>
    <li>
     <label for="detail.ppn_selector">Sélecteur PPN: </label>
-    <input id="detail.ppn_selector" type="text" name="detail.ppn_selector" size="15" value="[% c.detail.ppn_selector %]" />
+    <input id="detail.ppn_selector" type="text" name="detail.ppn_selector" size="15" value="[% c.detail.ppn_selector | html %]" />
     <p>
       Sélecteur jQuery permettant de retrouver le PPN dans la page de détail. C'est la feuille
       de style XSL de la page de détail de l'interface pro qui affiche et rend accessible
@@ -159,7 +159,7 @@
    </li>
    <li>
     <label for="idref.catalog.fields">Champs: </label>
-    <textarea id="idref.catalog.fields" name="idref.catalog.fields" rows="5" cols="100">[% c.idref.catalog.fields %]</textarea>
+    <textarea id="idref.catalog.fields" name="idref.catalog.fields" rows="5" cols="100">[% c.idref.catalog.fields | html %]</textarea>
     <p>
       Entrez ici la liste des champs Unimarc pour lesquelles vous voulez lancer des recherches
       dans IdRef. Séparez les champs par un retour à la liste.
@@ -198,20 +198,20 @@
 
    <li>
     <label for="idref.opac.expiry">Expiration en secondes:</label>
-    <input id="idref.opac.expiry" type="text" name="idref.opac.expiry" size="50" value="[% c.idref.opac.expiry %]" />
+    <input id="idref.opac.expiry" type="text" name="idref.opac.expiry" size="50" value="[% c.idref.opac.expiry | html %]" />
    </li>
 
    <li>
     <label for="idref.opac.text.trigger">Texte d'appel:</label>
     <input
       id="idref.opac.text.trigger" name="idref.opac.text.trigger"
-      type="text" size="50" value="[% c.idref.opac.text.trigger %]" />
+      type="text" size="50" value="[% c.idref.opac.text.trigger | html %]" />
    </li>
    <li>
     <label for="idref.opac.text.tab">Texte onglet:</label>
     <input
       id="idref.opac.text.tab" name="idref.opac.text.tab"
-      type="text" size="50" value="[% c.idref.opac.text.tab %]" />
+      type="text" size="50" value="[% c.idref.opac.text.tab | html %]" />
    </li>
 
    <li>
@@ -259,11 +259,11 @@
     <label for="idref.opac.toid.source">Sources:</label>
     [% FOREACH source IN c.idref.opac.toid.source %]
       <input
-        id="idref.opac.toid.source.[% source.key %]" type="checkbox"
-        name="idref.opac.toid.source.[% source.key %]" size="15" value="1"
+        id="idref.opac.toid.source.[% source.key | html %]" type="checkbox"
+        name="idref.opac.toid.source.[% source.key | html %]" size="15" value="1"
         [% IF source.value == 1 %]checked[% END %]
       />
-      [% source.key %]
+      [% source.key | html %]
     [% END %]
    </li>
 
@@ -286,7 +286,7 @@
    </li>
    <li>
     <label for="idref.index.expiry">Cache en secondes:</label>
-    <input id="idref.index.expiry" type="text" name="idref.index.expiry" size="50" value="[% c.idref.index.expiry %]" />
+    <input id="idref.index.expiry" type="text" name="idref.index.expiry" size="50" value="[% c.idref.index.expiry | html %]" />
    </li>
   </ol>
  </fieldset>

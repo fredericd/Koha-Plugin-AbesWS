@@ -26,11 +26,11 @@ our $metadata = {
     description     => 'Utilisation de services web Abes',
     author          => 'Tamil s.a.r.l.',
     date_authored   => '2023-10-18',
-    date_updated    => "2026-12-13",
+    date_updated    => "2026-12-31",
     minimum_version => '25.05.00.000',
     maximum_version => undef,
     copyright       => '2026',
-    version         => '1.1.5',
+    version         => '1.1.6',
 };
 
 
@@ -393,8 +393,8 @@ sub tool {
             my $action = C4::Context->dbh->selectall_arrayref(qq{
                 SELECT * FROM $table
                 WHERE type = 'realign'
-                AND id=$id
-            }, { Slice => {} });
+                AND id = ?
+            }, { Slice => {} }, $id);
             my $realign = {};
             if ($action) {
                 $action = $action->[0];
@@ -476,7 +476,9 @@ sub get_biblio_per_ppn {
     my $sth = $self->{args}->{sth_biblio};
     unless ($sth) {
         my $c = $self->config();
-        my $ppn_field = $c->{iln}->{ppn};
+        # Interpolated in the query: only accept a column name, as in biblioitems.lccn
+        my ($ppn_field) = ( $c->{iln}->{ppn} // q{} ) =~ /\A\s*(\w+(?:\.\w+)?)\s*\z/a
+            or die "AbesWS: invalid PPN field in the plugin configuration\n";
         my $query = "
             SELECT
                 biblionumber,

@@ -14,9 +14,9 @@
   <tbody>
    [% FOREACH ppn IN ppns %]
     <tr>
-     <td>[% ppn.from %]</td>
-     <td>[% ppn.to %]</td>
-     <td>[% ppn.bn.join(', ') %]</td>
+     <td>[% ppn.from | html %]</td>
+     <td>[% ppn.to | html %]</td>
+     <td>[% ppn.bn.join(', ') | html %]</td>
     </tr>
    [% END %]
   </tbody>
@@ -48,13 +48,13 @@
 
 <form method="post">
  [% INCLUDE 'csrf-token.inc' %]
- <input type="hidden" name="class" value="[% CLASS %]"/>
- <input type="hidden" name="method" value="[% METHOD %]"/>
+ <input type="hidden" name="class" value="[% CLASS | html %]"/>
+ <input type="hidden" name="method" value="[% METHOD | html %]"/>
  <input type="hidden" name="ws" value="fixppn"/>
  <input type="hidden" name="op" value="cud-save"/>
 
  <p>Listes de modifications à effectuer :</p>
- <pre><textarea id="ppntobn" name="ppntobn" rows="20" cols="120">[% ppntob %]</textarea></pre>
+ <pre><textarea id="ppntobn" name="ppntobn" rows="20" cols="120">[% ppntob | html %]</textarea></pre>
 
  <label for="confirm">Confirmer le traitement: </label>
  <input id="confirm" type="checkbox" name="confirm" size="15" value="1" />

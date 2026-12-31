@@ -2,8 +2,8 @@
 [% INCLUDE 'datatables.inc' %]
 
 <h1>
-  Réalignement #[% action.id %]
-  <small>[% action.start %] - [% action.end %]</small>
+  Réalignement #[% action.id | html %]
+  <small>[% action.start | html %] - [% action.end | html %]</small>
 </h1>
 
 <table id="table_realign">
@@ -19,15 +19,15 @@
   <tbody>
     [% FOREACH a IN realign %]
       <tr>
-        <td>[% a.bn %]</td>
-        <td>[% a.ppn %]</td>
+        <td>[% a.bn | html %]</td>
+        <td>[% a.ppn | html %]</td>
         <td>
           [% IF a.action == 'del' %]suppression
           [% ELSIF a.action == 'merge' %]fusion
           [% ELSE %]modification[% END %] 
         </td>
-        <td>[% a.avant %]</td>
-        <td>[% a.apres %]</td>
+        <td>[% a.avant | html %]</td>
+        <td>[% a.apres | html %]</td>
       </tr>
     [% END %]
   </tbody>

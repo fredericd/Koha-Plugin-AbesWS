@@ -23,7 +23,7 @@ points suivants :
 
 **📁 TÉLÉCHARGEMENT** — Récupérez sur le site [Tamil](https://www.tamil.fr)
 l'archive de l'Extension
-**[AbesWS](https://www.tamil.fr/download/koha-plugin-abesws-1.1.5.kpz)**.
+**[AbesWS](https://www.tamil.fr/download/koha-plugin-abesws-1.1.6.kpz)**.
 
 Dans l'interface PRO de Koha, allez dans `Outils > Outils de Plugins`. Cliquez
 sur Télécharger un plugin. Choisissez l'archive **téléchargée** à l'étape
@@ -307,6 +307,9 @@ réindexer les notices.
 
 ## VERSIONS
 
+* **1.1.6** / décembre 2026 — Sécurité : injections SQL (page d'un réalignement,
+  champ PPN de la configuration) et échappement HTML des pages du plugin. Le
+  champ PPN doit être un nom de colonne, par exemple `biblioitems.lccn`
 * **1.1.5** / décembre 2026 — Option d'activation de l'indexation IdRef
 * **1.1.4** / décembre 2026 — Hook `elasticsearch_to_document` : l'index n'était plus enrichi
 

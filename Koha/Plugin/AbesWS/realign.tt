@@ -24,9 +24,9 @@
   <tbody>
     [% FOREACH a IN actions %]
       <tr>
-        <td><a href="?class=[% CLASS %]&method=tool&ws=realignid&id=[% a.id %]">[% a.id %]</td>
-        <td>[% a.start %]</td>
-        <td>[% a.end %]</td>
+        <td><a href="?class=[% CLASS | html %]&method=tool&ws=realignid&id=[% a.id | html %]">[% a.id | html %]</td>
+        <td>[% a.start | html %]</td>
+        <td>[% a.end | html %]</td>
       </tr>
     [% END %]
   </tbody>

@@ -5,8 +5,8 @@
 [% IF rcr_select %]
  <form method="post">
   [% INCLUDE 'csrf-token.inc' %]
-  <input type="hidden" name="class" value="[% CLASS %]"/>
-  <input type="hidden" name="method" value="[% METHOD %]"/>
+  <input type="hidden" name="class" value="[% CLASS | html %]"/>
+  <input type="hidden" name="method" value="[% METHOD | html %]"/>
   <input type="hidden" name="ws" value="algo"/>
   <input type="hidden" name="op" value="cud-save"/>
 
@@ -17,7 +17,7 @@
         <label for="rcr-select">RCR à contrôler : </label>
         <select name="rcr" id="rcr-select" multiple size="8">
         [% FOREACH r IN rcr_select %]
-          <option value="[% r.0 %]">[% r.1 %]</option>
+          <option value="[% r.0 | html %]">[% r.1 | html %]</option>
         [% END %]
         </select>
       </li>
@@ -25,7 +25,7 @@
         <label for="tdoc-select">Types de notice : </label>
         <select name="tdoc" id="tdoc-select" multiple size="15">
         [% FOREACH t IN tdoc_select %]
-          <option value="[% t.0 %]">[% t.1 %]</option>
+          <option value="[% t.0 | html %]">[% t.1 | html %]</option>
         [% END %]
         </select>
       </li>
@@ -60,17 +60,17 @@
     %]
     <tr>
       <td>
-        <a onclick="copyToClipboard('[% rec.ppn %]')" style="cursor: copy;" title="Copie du PPN pour WinIBW">📋</a>
-        <a href="https://www.sudoc.fr/[% rec.ppn %]" target="_blank" title="Dans le Sudoc">[% rec.ppn %]</a>
+        <a onclick="copyToClipboard('[% rec.ppn | html %]')" style="cursor: copy;" title="Copie du PPN pour WinIBW">📋</a>
+        <a href="https://www.sudoc.fr/[% rec.ppn | html %]" target="_blank" title="Dans le Sudoc">[% rec.ppn | html %]</a>
       </td>
-      <td>[% rcr_label %]</td>
-      <td>[% tdoc_hash.$tdoc %]</td>
-      <td>[% rec.date %]
+      <td>[% rcr_label | html %]</td>
+      <td>[% tdoc_hash.$tdoc | html %]</td>
+      <td>[% rec.date | html %]
       <td>
-        <a href="/cgi-bin/koha/catalogue/[% IF c.algolien.link_koha == 'marc' %]MARC[% END %]detail.pl?biblionumber=[% rec.biblionumber %]"
-           target="_blank" title="Notice Koha">[% rec.title %]</a>
+        <a href="/cgi-bin/koha/catalogue/[% IF c.algolien.link_koha == 'marc' %]MARC[% END %]detail.pl?biblionumber=[% rec.biblionumber | html %]"
+           target="_blank" title="Notice Koha">[% rec.title | html %]</a>
       </td>
-      <td>[% rec.where.join('; ') %]
+      <td>[% rec.where.join('; ') | html %]
     </tr>
    [% END %]
   </tbody>

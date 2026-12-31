@@ -21,12 +21,12 @@
       <img src="/api/v1/contrib/abesws/static/img/logo-abes.svg"/>
      </a>
      <ul>
-      <li><a href="?class=[% CLASS %]&method=tool">Accueil </a></li>
-      <li><a href="?class=[% CLASS %]&method=tool&ws=bibliocontrol">bibliocontrol</a></li>
-      <li><a href="?class=[% CLASS %]&method=tool&ws=algo">AlgoLiens</a></li>
-      <li><a href="?class=[% CLASS %]&method=tool&ws=fixppn">Fix PPN</a></li>
-      <li><a href="?class=[% CLASS %]&method=tool&ws=realign">Réalignement</a></li>
-      <li><a href="?class=[% CLASS %]&method=configure">Configuration</a></li>
+      <li><a href="?class=[% CLASS | html %]&method=tool">Accueil </a></li>
+      <li><a href="?class=[% CLASS | html %]&method=tool&ws=bibliocontrol">bibliocontrol</a></li>
+      <li><a href="?class=[% CLASS | html %]&method=tool&ws=algo">AlgoLiens</a></li>
+      <li><a href="?class=[% CLASS | html %]&method=tool&ws=fixppn">Fix PPN</a></li>
+      <li><a href="?class=[% CLASS | html %]&method=tool&ws=realign">Réalignement</a></li>
+      <li><a href="?class=[% CLASS | html %]&method=configure">Configuration</a></li>
      </ul>
     </ul>
    </div>

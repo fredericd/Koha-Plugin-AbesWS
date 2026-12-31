@@ -5,15 +5,15 @@
 [% IF rcr_select %]
  <form method="post">
   [% INCLUDE 'csrf-token.inc' %]
-  <input type="hidden" name="class" value="[% CLASS %]"/>
-  <input type="hidden" name="method" value="[% METHOD %]"/>
+  <input type="hidden" name="class" value="[% CLASS | html %]"/>
+  <input type="hidden" name="method" value="[% METHOD | html %]"/>
   <input type="hidden" name="ws" value="bibliocontrol"/>
   <input type="hidden" name="op" value="cud-save"/>
 
   <p>Sélectionner le RCR à contrôler</p>
   <select name="rcr" id="rcr-select">
    [% FOREACH r IN rcr_select %]
-    <option value="[% r.0 %]">[% r.1 %]</option>
+    <option value="[% r.0 | html %]">[% r.1 | html %]</option>
    [% END %]
   </select>
   <fieldset class="action">
@@ -23,7 +23,7 @@
 
 [% ELSE %]
  <p>
-   Liste des anomalies de catalogage du RCR [% rcr %].
+   Liste des anomalies de catalogage du RCR [% rcr | html %].
  </p>
  <table id="table_bibliocontrol">
   <thead>
@@ -39,12 +39,12 @@
    [% FOREACH bib IN bibs %]
     <tr>
       <td>
-        <a onclick="copyToClipboard('[% bib.ppn %]')" style="cursor: copy;" title="Copie du PPN pour WinIBW">📋</a>
-        <a href="https://www.sudoc.fr/[% bib.ppn %]" target="_blank" title="Dans le Sudoc">[% bib.ppn %]</a>
+        <a onclick="copyToClipboard('[% bib.ppn | html %]')" style="cursor: copy;" title="Copie du PPN pour WinIBW">📋</a>
+        <a href="https://www.sudoc.fr/[% bib.ppn | html %]" target="_blank" title="Dans le Sudoc">[% bib.ppn | html %]</a>
       </td>
       <td>
-        <a href="/cgi-bin/koha/catalogue/[% IF c.bibliocontrol.link_koha == 'marc' %]MARC[% END %]detail.pl?biblionumber=[% bib.biblionumber %]"
-           target="_blank" title="Dans Koha">[% bib.title %]</a>
+        <a href="/cgi-bin/koha/catalogue/[% IF c.bibliocontrol.link_koha == 'marc' %]MARC[% END %]detail.pl?biblionumber=[% bib.biblionumber | html %]"
+           target="_blank" title="Dans Koha">[% bib.title | html %]</a>
       </td>
       <td>[% IF bib.ctrl.0 %]⚠️[% END %]</td>
       <td>[% IF bib.ctrl.1 %]⚠️[% END %]</td>
